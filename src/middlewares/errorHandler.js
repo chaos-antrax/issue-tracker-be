@@ -1,0 +1,46 @@
+import mongoose from "mongoose"
+import { ZodError } from "zod"
+
+export function notFoundHandler(req, res) {
+  res.status(404).json({
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  })
+}
+
+export function errorHandler(error, req, res, next) {
+  if (res.headersSent) {
+    return next(error)
+  }
+
+  if (error instanceof ZodError) {
+    return res.status(400).json({
+      message: "Validation failed.",
+      errors: error.flatten().fieldErrors,
+    })
+  }
+
+  if (error instanceof mongoose.Error.ValidationError) {
+    return res.status(400).json({
+      message: "Validation failed.",
+      errors: Object.fromEntries(
+        Object.entries(error.errors).map(([key, value]) => [key, value.message]),
+      ),
+    })
+  }
+
+  if (error instanceof mongoose.Error.CastError) {
+    return res.status(400).json({
+      message: "Invalid resource identifier.",
+    })
+  }
+
+  const statusCode = error.statusCode || 500
+
+  if (statusCode >= 500) {
+    console.error(error)
+  }
+
+  res.status(statusCode).json({
+    message: error.message || "Something went wrong.",
+  })
+}
